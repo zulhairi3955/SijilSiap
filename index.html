@@ -116,7 +116,7 @@ footer{max-width:1240px;margin:0 auto 22px;padding:15px 20px;color:#9a7379;text-
         <textarea id="people" placeholder="Contoh:
 Aisyah binti Ahmad	080512-06-1234	AJK Dokumentasi
 Kumar a/l Rajan	080821-10-5678"></textarea>
-        <p class="helper">Satu penerima bagi setiap baris. Guna tab/koma, atau jarakkan nombor IC di hujung nama (contoh: SAYA 99072).</p>
+        <p class="helper">Satu penerima bagi setiap baris. Guna tab, koma atau ruang biasa. Contoh: NAMA PENERIMA 010101-06-0001 JAWATANKUASA TEKNIKAL.</p>
         <div class="actions"><button class="btnplain" id="sampleBtn">Isi contoh</button><button class="btnplain" id="clearPeople">Kosongkan</button><span class="count" id="count">0 penerima</span></div>
         <div class="tablewrap"><table><thead><tr><th>#</th><th>Nama</th><th>No. IC</th><th>AJK</th></tr></thead><tbody id="tbody"><tr><td colspan="4" style="text-align:center;color:#9b8d8f;padding:20px">Senarai penerima akan dipaparkan di sini.</td></tr></tbody></table></div>
         <div class="hr"></div>
@@ -292,6 +292,8 @@ function parsePeople(){
     if(line.includes(String.fromCharCode(9)))a=line.split(String.fromCharCode(9));
     else if(line.includes(','))a=line.split(',');
     else{
+      const fields=line.match(/^(.+?)\s+(\d{6}-?\d{2}-?\d{4})(?:\s+(.+))?$/);
+      if(fields)return {name:fields[1],ic:fields[2],ajk:fields[3]||''};
       const cut=line.lastIndexOf(' ');
       if(cut>0){
         const tail=line.slice(cut+1).trim();
