@@ -74,7 +74,7 @@ footer{max-width:1240px;margin:0 auto 22px;padding:15px 20px;color:#9a7379;text-
       <div class="body">
         <label for="file">Pilih imbasan sijil kosong</label>
         <div class="drop" id="drop">
-          <div><div class="uploadicon">⬆</div><strong>Tekan untuk pilih gambar sijil</strong><span>PNG atau JPG • sistem cuba luruskan automatik; 4 bucu boleh dilaras manual</span></div>
+          <div><div class="uploadicon">⬆</div><strong>Tekan untuk pilih gambar sijil</strong><span>PNG atau JPG • gambar terus dipaparkan; 4 bucu boleh dilaras manual</span></div>
         </div>
         <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
         <input type="file" id="cameraFile" accept="image/*" capture="environment">
@@ -121,7 +121,7 @@ Kumar a/l Rajan	080821-10-5678"></textarea>
         <div class="tablewrap"><table><thead><tr><th>#</th><th>Nama</th><th>No. IC</th></tr></thead><tbody id="tbody"><tr><td colspan="3" style="text-align:center;color:#9b8d8f;padding:20px">Senarai penerima akan dipaparkan di sini.</td></tr></tbody></table></div>
         <div class="hr"></div>
         <div class="cardhead" style="padding:0 0 11px;border:0"><span class="num">03</span><div><h3>Semak dan cetak</h3><small>Setiap penerima satu halaman; pilihan Word boleh diedit sebelum cetak.</small></div></div>
-        <div class="generate"><button id="previewBtn" class="btnlight">Lihat pratonton A4</button><button id="wordBtn" class="btnlight">Word (nama + IC sahaja)</button><button id="printBtn">Cetak sijil pukal　↗</button></div>
+        <label>Laras semua halaman Word (baris) <input type="number" id="wordShift" value="0" step="1"></label><small>Dalam kotak ini, Enter turun satu baris dan Backspace naik satu baris.</small><div class="generate"><button id="previewBtn" class="btnlight">Lihat pratonton A4</button><button id="wordBtn" class="btnlight">Word (nama + IC sahaja)</button><button id="printBtn">Cetak sijil pukal　↗</button></div>
         <div class="micro">Cadangan automatik hanyalah panduan. Semak pratonton dan buat cetakan percubaan atas kertas biasa sebelum menggunakan sijil sebenar.</div>
       </div>
     </section>
@@ -171,25 +171,7 @@ function loadImage(f){
   if(sourceUrl)URL.revokeObjectURL(sourceUrl);
   if(imageUrl.startsWith('blob:'))URL.revokeObjectURL(imageUrl);
   sourceUrl=URL.createObjectURL(f);sourceImage=new Image();words=[];positions={name:null,ic:null};cropPoints=null;
-  sourceImage.onload=async()=>{
-    const sourceRatio=sourceImage.naturalWidth/sourceImage.naturalHeight;
-    renderImageResult(sourceUrl,{ratio:sourceRatio},false,'Gambar sudah dimuat naik. Sistem sedang mengesan bucu dan meluruskan sijil…');
-    setStatus('Gambar sudah dimuat naik. Sistem sedang mengesan bucu dan meluruskan sijil…');
-    try{
-      const cv=await loadOpenCV(),quad=detectCertificateCorners(sourceImage,cv);
-      if(quad){
-        cropPoints=quad.points;const ratio=quad.ratio;
-        const result=warpPerspective(sourceImage,cropPoints,ratio);
-        renderImageResult(result,{ratio},true,'Empat bucu dikesan. Gambar diluruskan dan disesuaikan kepada A4. Semak hasil sebelum teruskan.');
-      }else{
-        renderImageResult(sourceUrl,{ratio:sourceImage.naturalWidth/sourceImage.naturalHeight},false,'Bucu sijil belum dapat dikesan. Tetapkan empat bucu secara manual untuk crop dan luruskan.');
-        openCropEditor(defaultCropPoints());setStatus('Sistem belum yakin dengan bucu sijil. Seret empat titik merah ke bucu kertas.','');
-      }
-    }catch(err){
-      renderImageResult(sourceUrl,{ratio:sourceImage.naturalWidth/sourceImage.naturalHeight},false,'Pengesanan automatik tidak tersedia. Tetapkan empat bucu sijil secara manual.');
-      openCropEditor(defaultCropPoints());setStatus('Auto crop tidak tersedia ketika ini. Seret empat titik merah ke bucu kertas untuk luruskan secara manual.','');
-    }
-  };
+  sourceImage.onload=()=>{renderImageResult(sourceUrl,{ratio:sourceImage.naturalWidth/sourceImage.naturalHeight},false,'Gambar sedia digunakan. Pilih Laras 4 bucu jika perlu.')};
   sourceImage.onerror=()=>setStatus('Gambar tidak dapat dibuka. Cuba pilih fail lain.','err');
   sourceImage.src=sourceUrl
 }
@@ -340,6 +322,7 @@ function makeWordParagraph(text,fontPt,fontName,pageBreak,spacingBefore){
   const breakXml=pageBreak?'<w:pageBreakBefore/>':'';
   return '<w:p><w:pPr>'+breakXml+'<w:spacing w:before="'+before+'" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="0" w:right="0"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="'+escapeXml(fontName)+'" w:hAnsi="'+escapeXml(fontName)+'"/><w:b/><w:sz w:val="'+Math.round(fontPt*2)+'"/></w:rPr><w:t xml:space="preserve">'+escapeXml(text)+'</w:t></w:r></w:p>'
 }
+$('#wordShift').onkeydown=e=>{if(e.key==='Enter'||e.key==='Backspace'){e.preventDefault();e.target.value=(Number(e.target.value)||0)+(e.key==='Enter'?1:-1)}};
 async function downloadWord(){
   people=parsePeople();
   if(!people.length){setStatus('Masukkan sekurang-kurangnya satu nama.','err');return}
@@ -352,8 +335,10 @@ async function downloadWord(){
     people.forEach((person,index)=>{
       const nameFont=parseInt($('#fontSize').value,10),nameFamily=$('#nameFont').selectedOptions[0].textContent;
       const nameY=positions.name?printPosition(positions.name).y:.32;
-      const before=Math.max(0,Math.round(nameY*pageH-margin));
-      body+=makeWordParagraph(person.name,nameFont,nameFamily,index>0,before);
+      const before=Math.round(nameY*pageH-margin)+Math.trunc(Number($('#wordShift').value)||0)*Math.round(nameFont*24);
+      if(before<0||before>pageH-2*margin-nameFont*96)throw new RangeError('Kurangkan pelarasan baris.');
+      if(before>0)body+='<w:p><w:pPr>'+(index>0?'<w:pageBreakBefore/>':'')+'<w:spacing w:before="0" w:after="0" w:line="'+before+'" w:lineRule="exact"/></w:pPr></w:p>';
+      body+=makeWordParagraph(person.name,nameFont,nameFamily,index>0 && before===0,0);
       if(person.ic){
         const icFont=parseInt($('#icFontSize').value,10),icFamily=$('#icFont').selectedOptions[0].textContent;
         body+=makeWordParagraph(person.ic,icFont,icFamily,false,0);
@@ -366,7 +351,7 @@ async function downloadWord(){
     const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SijilSiap_Nama_IC_Sahaja.docx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
     setStatus('Dokumen Word siap: '+people.length+' halaman, mengandungi nama dan IC sahaja. Margin 2.54 cm; nama menggunakan seluruh lebar ruang teks.','good')
-  }catch(err){setStatus('Word belum dapat dijana. Semak sambungan internet dan cuba lagi.','err')}
+  }catch(err){setStatus(err instanceof RangeError?err.message:'Word belum dapat dijana. Semak sambungan internet dan cuba lagi.','err')}
   finally{btn.disabled=false;btn.textContent='Muat turun Word'}
 }
 $('#wordBtn').addEventListener('click',downloadWord);
@@ -375,3 +360,4 @@ $('#printBtn').onclick=()=>{people=parsePeople();if(!imageObj){setStatus('Muat n
 </script>
 </body>
 </html>
+
