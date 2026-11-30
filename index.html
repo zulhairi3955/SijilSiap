@@ -351,6 +351,14 @@ function blankWordLine(height,newPage,centered){
   const align=centered?'center':'left';
   return '<w:p><w:pPr>'+start+'<w:spacing w:before="0" w:after="0" w:line="'+height+'" w:lineRule="exact"/><w:jc w:val="'+align+'"/></w:pPr></w:p>';
 }
+function positionedWordRole(text,font,family,position,pageW,pageH,shift){
+  const cx=Math.round(position.x*pageW);
+  const width=Math.min(pageW,Math.max(2400,2*Math.min(cx,pageW-cx)));
+  const x=cx-Math.round(width/2);
+  const y=Math.round(position.y*pageH-font*12+shift);
+  const frame='<w:framePr w:w="'+width+'" w:wrap="none" w:hAnchor="page" w:vAnchor="page" w:x="'+x+'" w:y="'+y+'"/>';
+  return makeWordParagraph(text,font,family,false,0).replace('<w:pPr>','<w:pPr>'+frame);
+}
 async function downloadWord(){
   people=parsePeople();
   if(!people.length){setStatus('Masukkan sekurang-kurangnya satu nama.','err');return}
@@ -375,9 +383,12 @@ async function downloadWord(){
         body+=blankWordLine(height,index>0 && row===0,false);
       }
       body+=makeWordParagraph(person.name,nameFont,nameFamily,index>0 && count===0,0);
-      for(const value of [person.ic,person.ajk].filter(Boolean)){
+      for(const [field,value] of Object.entries({ic:person.ic,ajk:person.ajk})){
+        if(!value)continue;
         const icFont=parseInt($('#icFontSize').value,10),icFamily=$('#icFont').selectedOptions[0].textContent;
-        body+=makeWordParagraph(value,icFont,icFamily,false,0);
+        const position=field==='ajk'?printPosition(ajkPosition(person)):null;
+        body+=position?positionedWordRole(value,icFont,icFamily,position,pageW,pageH,
+          Math.trunc(Number($('#wordShift').value)||0)*lineHeight):makeWordParagraph(value,icFont,icFamily,false,0);
       }
       const remaining=pageH-2*margin-before-4*Math.max(lineHeight,Number($('#icFontSize').value)*24);
       const trailing=Math.max(0,Math.min(4,Math.floor(remaining/lineHeight)));
