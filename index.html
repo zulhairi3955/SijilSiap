@@ -116,7 +116,7 @@ footer{max-width:1240px;margin:0 auto 22px;padding:15px 20px;color:#9a7379;text-
         <textarea id="people" placeholder="Contoh:
 Aisyah binti Ahmad	080512-06-1234	AJK Dokumentasi
 Kumar a/l Rajan	080821-10-5678"></textarea>
-        <p class="helper">Satu penerima bagi setiap baris. Guna tab, koma atau ruang biasa. Contoh: NAMA PENERIMA 010101-06-0001 JAWATANKUASA TEKNIKAL.</p>
+        <p class="helper">IC dikesan dahulu pada setiap baris. Guna tab, koma atau ruang biasa. Contoh: NAMA PENERIMA 010101-06-0001 JAWATANKUASA TEKNIKAL.</p>
         <div class="actions"><button class="btnplain" id="sampleBtn">Isi contoh</button><button class="btnplain" id="clearPeople">Kosongkan</button><span class="count" id="count">0 penerima</span></div>
         <div class="tablewrap"><table><thead><tr><th>#</th><th>Nama</th><th>No. IC</th><th>AJK</th></tr></thead><tbody id="tbody"><tr><td colspan="4" style="text-align:center;color:#9b8d8f;padding:20px">Senarai penerima akan dipaparkan di sini.</td></tr></tbody></table></div>
         <div class="hr"></div>
@@ -288,6 +288,13 @@ function parsePeople(){
   const raw=$('#people').value.trim();
   if(!raw)return[];
   return raw.split(String.fromCharCode(10)).map(line=>line.replaceAll(String.fromCharCode(13),'').trim()).filter(Boolean).map(line=>{
+    const clean=line.replace(/[\u200B-\u200F\u2060\uFEFF]/g,'');
+    const id=clean.match(/(?:^|[\s,"])(\d{6}(?:\s*[-‐‑‒–—−]\s*)?\d{2}(?:\s*[-‐‑‒–—−]\s*)?\d{4})(?!\d)/u);
+    if(id && id.index>0){
+      const name=clean.slice(0,id.index).replace(/^[\s"]+|[\s,"]+$/g,'');
+      const ajk=clean.slice(id.index+id[0].length).replace(/^[\s,"]+|[\s"]+$/g,'').replace(/\s+/g,' ');
+      return {name,ic:id[1].replace(/\s/g,'').replace(/[‐‑‒–—−]/g,'-'),ajk};
+    }
     let a=null;
     if(line.includes(String.fromCharCode(9)))a=line.split(String.fromCharCode(9));
     else if(line.includes(','))a=line.split(',');
@@ -302,6 +309,12 @@ function parsePeople(){
         if(numeric)a=[line.slice(0,cut).trim(),tail];
       }
       if(!a)a=[line];
+    }
+    if(a.length===2){
+      const icAndRole=a[1].trim().match(/^(\d{6}-?\d{2}-?\d{4})\s+(.+)$/);
+      const nameAndIc=a[0].trim().match(/^(.+?)\s+(\d{6}-?\d{2}-?\d{4})$/);
+      if(icAndRole)a=[a[0],icAndRole[1],icAndRole[2]];
+      else if(nameAndIc)a=[nameAndIc[1],nameAndIc[2],a[1]];
     }
     return{name:(a[0]||'').trim(),ic:((a[1]||'').replace(/^["']|["']$/g,'').trim()),ajk:a.slice(2).join(', ').trim()}
   }).filter(x=>x.name)
