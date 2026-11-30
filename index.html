@@ -121,7 +121,7 @@ Kumar a/l Rajan	080821-10-5678"></textarea>
         <div class="tablewrap"><table><thead><tr><th>#</th><th>Nama</th><th>No. IC</th></tr></thead><tbody id="tbody"><tr><td colspan="3" style="text-align:center;color:#9b8d8f;padding:20px">Senarai penerima akan dipaparkan di sini.</td></tr></tbody></table></div>
         <div class="hr"></div>
         <div class="cardhead" style="padding:0 0 11px;border:0"><span class="num">03</span><div><h3>Semak dan cetak</h3><small>Setiap penerima satu halaman; pilihan Word boleh diedit sebelum cetak.</small></div></div>
-        <label>Laras semua halaman Word (baris) <input type="number" id="wordShift" value="0" step="1"></label><small>Dalam kotak ini, Enter turun satu baris dan Backspace naik satu baris.</small><div class="generate"><button id="previewBtn" class="btnlight">Lihat pratonton A4</button><button id="wordBtn" class="btnlight">Word (nama + IC sahaja)</button><button id="printBtn">Cetak sijil pukal　↗</button></div>
+        <label style="display:block"><input type="checkbox" id="centerLandscapeWord" checked style="width:auto"> Tengah halaman untuk Word landskap (nama dan IC)</label><label>Laras semua halaman Word (baris) <input type="number" id="wordShift" value="0" step="1"></label><small>Dalam kotak ini, Enter turun satu baris dan Backspace naik satu baris.</small><div class="generate"><button id="previewBtn" class="btnlight">Lihat pratonton A4</button><button id="wordBtn" class="btnlight">Word (nama + IC sahaja)</button><button id="printBtn">Cetak sijil pukal　↗</button></div>
         <div class="micro">Cadangan automatik hanyalah panduan. Semak pratonton dan buat cetakan percubaan atas kertas biasa sebelum menggunakan sijil sebenar.</div>
       </div>
     </section>
@@ -340,7 +340,10 @@ async function downloadWord(){
     people.forEach((person,index)=>{
       const nameFont=parseInt($('#fontSize').value,10),nameFamily=$('#nameFont').selectedOptions[0].textContent;
       const nameY=positions.name?printPosition(positions.name).y:.32;
-      const before=Math.round(nameY*pageH-margin)+Math.trunc(Number($('#wordShift').value)||0)*Math.round(nameFont*24);
+      const centerLandscape=!portrait && $('#centerLandscapeWord').checked;
+      const blockHeight=nameFont*24+(person.ic?Number($('#icFontSize').value)*24:0);
+      const blockTop=centerLandscape?(pageH-blockHeight)/2:nameY*pageH;
+      const before=Math.round(blockTop-margin)+Math.trunc(Number($('#wordShift').value)||0)*Math.round(nameFont*24);
       if(before<0||before>pageH-2*margin-nameFont*96)throw new RangeError('Kurangkan pelarasan baris.');
       const lineHeight=Math.round(nameFont*24);
       const count=before>0?Math.max(1,Math.round(before/lineHeight)):0;
